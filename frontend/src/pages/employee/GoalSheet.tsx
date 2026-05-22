@@ -65,10 +65,13 @@ export default function GoalSheet() {
   });
 
   const totalWeight = goals.reduce((s, g) => s + g.weightage, 0);
+  const hasDraftGoals = goals.some((g) => g.status === "draft");
+  const allSubmittedOrLocked =
+    goals.length > 0 && goals.every((g) => ["locked", "submitted"].includes(g.status));
   const canSubmit =
     Math.abs(totalWeight - 100) < 0.01 &&
     goals.length > 0 &&
-    goals.some((g) => g.status === "draft");
+    hasDraftGoals;
 
   const submitMut = useMutation({
     mutationFn: () =>
@@ -117,26 +120,43 @@ export default function GoalSheet() {
         </p>
       )}
 
-      <WeightageValidator total={totalWeight} count={goals.length} />
+      <WeightageValidator total={totalWeight} count={goals.length} hasDraftGoals={hasDraftGoals} />
 
       {validation && !validation.valid && goals.length > 0 && (
         <div
           role="status"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 space-y-2"
+          className={`rounded-xl border p-4 text-sm space-y-2 ${
+            !hasDraftGoals && allSubmittedOrLocked
+              ? "border-slate-200 bg-slate-50 text-slate-800"
+              : "border-red-200 bg-red-50 text-red-900"
+          }`}
         >
-          <p className="font-semibold">Cannot submit yet — fix the following:</p>
-          <ul className="list-disc pl-5 space-y-1">
-            {validation.errors.map((e, i) => (
-              <li key={i}>
-                <span className="font-mono text-xs text-red-700">{e.field}</span> — {e.message}
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-red-800/90 pt-1 border-t border-red-200">
-            Tip: delete stray <strong>draft</strong> goals or adjust weightages so all goals sum to exactly{" "}
-            <strong>100%</strong> (each goal ≥ 10%, max 8 goals). Or run{" "}
-            <code className="bg-white/80 px-1 rounded">scripts/demo-prep.ps1</code>.
-          </p>
+          {!hasDraftGoals && allSubmittedOrLocked ? (
+            <>
+              <p className="font-semibold">Nothing to submit</p>
+              <p className="text-slate-700">
+                All goals in this cycle are already <strong>submitted or locked</strong>. Submit is only for goals still
+                in <strong>draft</strong>. Use <strong>Check-ins</strong> for quarterly updates, or ask an admin to{" "}
+                <strong>unlock</strong> a goal if changes are required.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-semibold">Cannot submit yet — fix the following:</p>
+              <ul className="list-disc pl-5 space-y-1">
+                {validation.errors.map((e, i) => (
+                  <li key={i}>
+                    <span className="font-mono text-xs text-red-700">{e.field}</span> — {e.message}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-red-800/90 pt-1 border-t border-red-200">
+                Tip: delete stray <strong>draft</strong> goals or adjust weightages so all goals sum to exactly{" "}
+                <strong>100%</strong> (each goal ≥ 10%, max 8 goals). Or run{" "}
+                <code className="bg-white/80 px-1 rounded">scripts/demo-prep.ps1</code>.
+              </p>
+            </>
+          )}
         </div>
       )}
 

@@ -1,0 +1,62 @@
+# AtomQuest Portal — local development profile (H2 in-memory fallback)
+# Usage: SPRING_PROFILES_ACTIVE=dev  OR  mvn spring-boot:run -Dspring-boot.run.profiles=dev
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:atomquest;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+
+  # Flyway migrations land in a later phase; use Hibernate DDL in dev for now
+  flyway:
+    enabled: false
+
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379/0}
+
+logging:
+  level:
+    com.atomquest: DEBUG
+    org.springframework.security: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
+
+atomquest:
+  environment: development
+  debug: true
+
+  integrations:
+    ai:
+      mode: mock
+    blockchain:
+      mode: mock
+    sso:
+      mode: mock
+    email:
+      mode: mock
+    teams:
+      mode: mock
+
+  jobs:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      show-details: always

@@ -1,4 +1,4 @@
-# AtomQuest 1.0 : Goal Setting & Tracking Portal
+# AtomQuest 1.0 · Goal Setting & Tracking Portal
 
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?style=flat&logo=fastapi)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/UI-React%2018-61DAFB?style=flat&logo=react)](https://react.dev/)
@@ -23,50 +23,198 @@ Full-stack **goal setting and quarterly tracking** web portal built for the **At
 
 ## Table of contents
 
-1. [Overview](#overview)
-2. [Architecture](#architecture)
-3. [Technology stack](#technology-stack)
-4. [Feature matrix (BRD + bonuses)](#feature-matrix-brd--bonuses)
-5. [Implementation map](#implementation-map)
-6. [Business rules](#business-rules-enforced-server-side)
-7. [Getting started](#getting-started)
-8. [Environment variables](#environment-variables)
-9. [Demo accounts](#demo-accounts)
-10. [Judge / presentation pack](#judge--presentation-pack)
-11. [API documentation](#api-documentation)
-12. [Security](#security)
-13. [Cost & deployment notes](#cost--deployment-notes)
-14. [Publishing to GitHub](#publishing-to-github)
-15. [License](#license)
+1. [What this project is (plain English)](#what-this-project-is-plain-english)
+2. [Problem → solution](#problem--solution)
+3. [Roles & product journey](#roles--product-journey)
+4. [Architecture](#architecture)
+5. [Goal lifecycle](#goal-lifecycle)
+6. [How a request flows](#how-a-request-flows)
+7. [Technology stack](#technology-stack)
+8. [Integrations: mock vs live](#integrations-mock-vs-live)
+9. [Why it stands out](#why-it-stands-out)
+10. [Feature matrix (BRD + bonuses)](#feature-matrix-brd--bonuses)
+11. [Implementation map](#implementation-map)
+12. [Business rules (server-enforced)](#business-rules-server-enforced)
+13. [Getting started](#getting-started)
+14. [Quick reference (URLs & Compose)](#quick-reference-urls--compose)
+15. [Environment variables](#environment-variables)
+16. [Demo accounts](#demo-accounts)
+17. [Judge / presentation pack](#judge--presentation-pack)
+18. [API documentation](#api-documentation)
+19. [Security](#security)
+20. [Cost & deployment notes](#cost--deployment-notes)
+21. [Publishing / cloning notes](#publishing--cloning-notes)
+22. [License](#license)
 
 ---
 
-## Overview
+## What this project is (plain English)
 
-Organizations often track goals in spreadsheets and email. This portal gives a **single place** for employees to define weighted goals, for **managers (L1)** to approve or return them, for **quarterly check-ins** with computed tracking scores, and for **admin/HR** to configure cycles, view completion analytics, manage users, and audit post-lock changes. Optional integrations add **Microsoft Entra SSO**, **email & Teams notifications**, **rule-based escalations**, and **Claude-powered** quality scoring and risk hints.
+**AtomQuest is a web application for running structured quarterly goals in an organization.** Employees maintain a **weighted goal sheet** (what they will achieve, how success is measured, and how important each goal is). Managers **approve or return** sheets and review **quarterly check-ins** with structured feedback. Admins configure **cycles**, manage **users**, export **reports**, and inspect **audit trails** when exceptions occur.
+
+On top of that core loop, the same codebase can show **AI suggestions**, **live dashboard updates**, **scheduled reminders and escalations**, and **tamper-evident anchoring** (mock or live blockchain), controlled entirely through environment toggles.
+
+| Area | What happens for users |
+|------|-------------------------|
+| **Goal sheets** | Structured fields: thrust area, title, description, unit of measure (UoM), target, weightage |
+| **Fair weighting** | Goals in a cycle sum to **100%**, each goal **≥ 10%**, at most **8** goals — enforced **server-side** |
+| **Manager gate** | Approve / return / controlled edits; approved goals become **locked** |
+| **Quarterly check-ins** | Actuals vs plan per quarter; scoring formulas documented in UI and computed in services |
+| **Shared goals** | Push KPIs to recipients who mainly edit **weightage** while actuals stay aligned |
+| **Operations** | Background workers send email & Teams cards with deep links; escalation rules can fire automatically |
+
+---
+
+## Problem → solution
+
+| Without a dedicated portal | With AtomQuest |
+|---------------------------|----------------|
+| Goals scatter across spreadsheets, decks, and email | One **system of record** for goals and check-ins |
+| Weight rules become debates every quarter | **Validated automatically** on submit |
+| Approvals are inconsistent | Standard approve / return / audit-friendly flows |
+| Post-lock edits are invisible | **Admin unlock** + audit + optional verification UI |
+| Leadership repeats basic status questions | Dashboards, analytics, exports, reminders |
+
+---
+
+## Roles & product journey
+
+```mermaid
+flowchart LR
+  subgraph people["People"]
+    E["Employee"]
+    M["Manager / L1"]
+    A["Admin / HR"]
+  end
+
+  E -->|"Draft & submit goals"| Portal["AtomQuest Portal"]
+  M -->|"Approve, check-ins, team view"| Portal
+  A -->|"Cycles, users, reports, audit"| Portal
+
+  Portal --> API["FastAPI backend"]
+```
+
+| Role | Primary responsibilities | Outcomes |
+|------|-------------------------|----------|
+| **Employee** | Draft/submit goals; complete quarterly check-ins | Clear commitments tied to thrust areas |
+| **Manager** | Approve or return; coach via check-ins; team dashboards | Fair standards and faster review cycles |
+| **Admin / HR** | Configure cycles & users; analytics & exports; governance | Operational control without spreadsheet chaos |
 
 ---
 
 ## Architecture
 
-High-level diagram (SVG):
+### Visual overview (SVG)
 
 ![Architecture diagram — AtomQuest system overview](docs/architecture.svg)
 
-If the preview above does not load in your viewer, open the file directly: [docs/architecture.svg](docs/architecture.svg).
+If the preview does not render, open [`docs/architecture.svg`](docs/architecture.svg) directly.
 
-**Runtime components (Docker Compose)**
+### Logical architecture (Docker + optional cloud APIs)
+
+```mermaid
+flowchart TB
+  subgraph client["Users"]
+    Browser["Web browser"]
+    Teams["Microsoft Teams / Email"]
+  end
+
+  subgraph compose["Docker Compose stack"]
+    FE["Frontend — React SPA (nginx)"]
+    BE["Backend — FastAPI :8000"]
+    PG["PostgreSQL 15"]
+    RD["Redis 7"]
+    CW["Celery worker"]
+    CB["Celery Beat"]
+  end
+
+  subgraph external["Optional integrations"]
+    Claude["Anthropic Claude"]
+    Chain["Polygon Amoy"]
+    Entra["Microsoft Entra ID + Graph"]
+    SMTP["SMTP"]
+    WH["Teams webhook"]
+  end
+
+  Browser -->|"REST + JWT"| FE
+  FE -->|"API"| BE
+  Browser <-->|"WebSocket"| BE
+
+  BE --> PG
+  BE --> RD
+  CW --> RD
+  CB --> RD
+  CW --> PG
+
+  BE -.->|"AI live"| Claude
+  BE -.->|"chain live"| Chain
+  BE -.->|"SSO live"| Entra
+  CW -.->|"mail"| SMTP
+  CW -.->|"cards"| WH
+
+  Teams -.->|"Deep links"| Browser
+```
+
+### Compose services
 
 | Service | Role |
 |--------|------|
 | `postgres` | Primary database (PostgreSQL 15) |
-| `redis` | Cache, pub/sub for WebSockets fan-out, Celery broker |
+| `redis` | Cache, WebSocket pub/sub fan-out, Celery broker |
 | `backend` | FastAPI + Uvicorn |
-| `celery-worker` | Async tasks (notifications) |
-| `celery-beat` | Scheduled escalation evaluation + check-in reminders |
+| `celery-worker` | Async notifications and tasks |
+| `celery-beat` | Scheduled escalations + quarter reminders |
 | `frontend` | Static SPA served via nginx |
 
-Local development can use **SQLite** instead of Postgres (see `start.ps1` and default `DATABASE_URL`).
+Local development may use **SQLite** instead of Postgres (see `start.ps1` and `DATABASE_URL` in `.env.example`).
+
+---
+
+## Goal lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Submitted: Employee submits\n(server validates weights)
+  Submitted --> Locked: Manager approves
+  Submitted --> Draft: Manager returns
+  Locked --> Draft: Admin unlock (audited)
+  Locked --> CheckIn: Quarter window open
+  CheckIn --> Locked: Window closes / admin override
+```
+
+1. **Draft** — employee edits within validation rules.  
+2. **Submitted** — server enforces totals, minimum weights, caps, and related constraints.  
+3. **Locked** — stable baseline for quarterly tracking.  
+4. **Admin unlock** — rare corrections with governance logging.  
+5. **Check-ins** — quarter windows from cycle dates; optional admin **force-open**.
+
+---
+
+## How a request flows
+
+```mermaid
+sequenceDiagram
+  participant U as User browser
+  participant FE as React app
+  participant BE as FastAPI
+  participant DB as PostgreSQL
+  participant R as Redis
+  participant CB as Celery Beat
+  participant W as Celery worker
+
+  U->>FE: Save / submit action
+  FE->>BE: HTTPS + JWT
+  BE->>DB: Persist goals / check-ins
+  BE->>R: Cache AI / publish WS event
+  BE-->>FE: JSON response
+  BE-->>FE: Optional realtime toast
+
+  Note over CB,W: Scheduled / async work
+  CB->>W: Trigger job (escalation / reminder)
+  W->>DB: Load rules & recipients
+  W-->>U: Email / Teams (when configured)
+```
 
 ---
 
@@ -74,15 +222,41 @@ Local development can use **SQLite** instead of Postgres (see `start.ps1` and de
 
 | Layer | Choice |
 |-------|--------|
-| **Frontend** | React 18, Vite, TypeScript (strict), TailwindCSS, TanStack Query, Axios + JWT refresh, Recharts |
+| **Frontend** | React 18, Vite, TypeScript (strict), TailwindCSS, Radix UI, TanStack Query, Axios + JWT refresh, Zustand, Recharts, Lucide icons |
 | **Backend** | Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2.0 async, Alembic |
-| **Auth** | JWT (python-jose), bcrypt (passlib), role guards |
-| **Database** | PostgreSQL 15 (`asyncpg`) in Docker; SQLite (`aiosqlite`) for local demos |
+| **Auth** | JWT (`python-jose`), bcrypt (`passlib`), route-level role guards |
+| **Database** | PostgreSQL 15 (`asyncpg`) in Docker; SQLite (`aiosqlite`) for lightweight demos |
 | **Realtime** | FastAPI WebSockets + Redis pub/sub |
-| **Jobs** | Celery 5 + Redis; Beat schedules escalations and quarter-open reminders |
-| **AI** | Anthropic SDK (`claude-sonnet-4`), Redis-cached responses, graceful mock fallback |
-| **Blockchain** | SHA-256 goal hashing; Polygon Amoy via Web3-style flow in **live** mode; **mock** file-backed ledger for demos |
-| **Integrations** | FastAPI-Mail (SMTP), Microsoft Teams incoming webhook (MessageCard + OpenUri), Azure Entra OAuth + MS Graph (live SSO) |
+| **Jobs** | Celery 5 + Redis; Beat for schedules |
+| **AI** | Anthropic SDK (Claude family per config), Redis-cached responses, mock fallback |
+| **Blockchain** | SHA-256 anchoring; Polygon Amoy when live; mock file ledger for demos |
+| **Integrations** | SMTP (FastAPI-Mail patterns), Teams MessageCard webhooks, Entra OAuth + MS Graph |
+
+---
+
+## Integrations: mock vs live
+
+| Integration | Mock / demo behavior | Live behavior |
+|-------------|---------------------|---------------|
+| **AI** | Deterministic suggestions | Anthropic API + Redis cache |
+| **Blockchain** | File-backed ledger | Polygon Amoy transactions |
+| **SSO** | Mock Entra picker | OAuth code exchange + Graph sync |
+| **Email** | Logged / JSONL traces | SMTP delivery |
+| **Teams** | Logged | Incoming webhook cards + deep links |
+
+The UI reads **`GET /api/v1/system/info`** (`ai_mode`, `blockchain_mode`, `sso_mode`, `email_mode`, `teams_mode`) so demos always show whether integrations are live.
+
+---
+
+## Why it stands out
+
+| Differentiator | Why it matters |
+|----------------|----------------|
+| **Governance-first core** | Locks, audits, admin unlock, and exports—not only CRUD forms |
+| **Innovation pillars that ship** | AI + realtime + blockchain hooks are wired to real routes and UI badges |
+| **Enterprise realism** | Optional Entra SSO and Teams/email ops paths |
+| **Operational completeness** | Celery Beat drives reminders and escalations like real programs |
+| **Judge-friendly transparency** | `/docs`, `/health`, SVG architecture, BRD→file matrix below |
 
 ---
 
@@ -126,7 +300,7 @@ Local development can use **SQLite** instead of Postgres (see `start.ps1` and de
 | Employee check-in drill-down matrix | `GET /api/v1/reports/employee-checkin-matrix`; Admin dashboard table |
 | Audit trail post-lock | `audit_service.py`; Admin audit UI + blockchain verify |
 
-### Section 5 — Good-to-have (bonuses)
+### Section 5 — Bonuses
 
 | Feature | Notes |
 |---------|--------|
@@ -136,7 +310,7 @@ Local development can use **SQLite** instead of Postgres (see `start.ps1` and de
 | **Quarter-open reminders** | `reminder_service.py` + Beat + `POST /reminders/checkins/run` |
 | **Analytics** | QoQ trends, goal distribution, completion heatmap, **manager effectiveness** (`GET /analytics/manager-effectiveness`) |
 
-### Product differentiators
+### Product pillars (deepening hooks)
 
 | Area | What it does |
 |------|----------------|
@@ -186,7 +360,7 @@ Local development can use **SQLite** instead of Postgres (see `start.ps1` and de
 
 ---
 
-## Business rules (enforced server-side)
+## Business rules (server-enforced)
 
 - Weighted goals for one employee in one cycle sum to **100%** (±0.01).
 - Each goal weight **≥ 10%**, **≤ 8** goals per cycle.
@@ -200,28 +374,34 @@ Local development can use **SQLite** instead of Postgres (see `start.ps1` and de
 
 ## Getting started
 
-### Option A — Docker (recommended for judges)
+### Option A — Docker (recommended for demos)
 
 ```bash
 cp .env.example .env
-# Edit .env if needed (secrets, CORS, modes)
+# Edit .env (secrets, CORS, integration modes)
 docker compose up --build
 ```
 
-- Frontend: http://localhost  
-- Backend: http://localhost:8000  
-- Swagger: http://localhost:8000/docs  
-- Health: http://localhost:8000/health  
-
 ### Option B — Windows local (SQLite + Vite)
-
-From repo root:
 
 ```powershell
 .\start.ps1
 ```
 
-Typical ports: API **8000**, UI **5173** or **5174** (see terminal output). Align `CORS_ORIGINS` and `APP_BASE_URL` with your Vite port.
+Typical ports: API **8000**, UI **5173** or **5174** (see terminal output). Align `CORS_ORIGINS` and `APP_BASE_URL` with your Vite origin.
+
+---
+
+## Quick reference (URLs & Compose)
+
+| Surface | URL |
+|---------|-----|
+| Frontend (Compose) | http://localhost |
+| Backend API | http://localhost:8000 |
+| Swagger UI | http://localhost:8000/docs |
+| Health | http://localhost:8000/health |
+
+Visiting only `http://localhost:8000/` returns `{"detail":"Not Found"}` by design—use `/docs` or `/health`.
 
 ---
 
@@ -231,17 +411,17 @@ Copy `.env.example` to `.env`. Important groups:
 
 | Group | Purpose |
 |-------|---------|
-| `SECRET_KEY`, JWT | Signing tokens |
+| `SECRET_KEY`, JWT settings | Token signing |
 | `DATABASE_URL` | Postgres (Docker) or SQLite (local) |
 | `REDIS_URL`, Celery URLs | Cache, broker, WebSocket pub/sub |
 | `ANTHROPIC_API_KEY` | Empty → AI **mock**; set → **live** Claude |
 | `BLOCKCHAIN_MODE`, Polygon vars | `mock` vs live Amoy |
-| `SSO_MODE`, `AZURE_*` | Mock picker vs Entra code flow + Graph sync |
-| Mail / `TEAMS_WEBHOOK_URL` | Empty → logged notifications only |
-| `APP_BASE_URL` | Links in email/Teams cards |
+| `SSO_MODE`, `AZURE_*` | Mock picker vs Entra + Graph |
+| Mail / `TEAMS_WEBHOOK_URL` | Empty → logged notifications |
+| `APP_BASE_URL` | Links inside email/Teams cards |
 | `CORS_ORIGINS` | Must include your frontend origin |
 
-Never commit `.env` — it is listed in `.gitignore`.
+Never commit `.env` — it stays in `.gitignore`.
 
 ---
 
@@ -254,26 +434,24 @@ Never commit `.env` — it is listed in `.gitignore`.
 | Manager | manager2@demo.com | Mgr@123 |
 | Employee | emp1@demo.com … emp4@demo.com | Emp@123 |
 
-SSO mock: login screen → **Microsoft Entra ID** → picker page.
+SSO mock: login → **Microsoft Entra ID** → picker page.
 
 ---
 
 ## API documentation
 
-Interactive OpenAPI: **`GET /docs`** on the running backend.
+Interactive OpenAPI lives at **`GET /docs`** when the backend runs.
 
-Notable public endpoint: **`GET /api/v1/system/info`** — returns `ai_mode`, `blockchain_mode`, `sso_mode`, `email_mode`, `teams_mode` for demos.
-
-**Note:** Visiting only `http://localhost:8000/` returns `{"detail":"Not Found"}` — there is no root HTML route by design. Use `/docs` or `/health`.
+Handy probe: **`GET /api/v1/system/info`** exposes integration modes for demos and screenshots.
 
 ---
 
 ## Security
 
-- JWT access + refresh; passwords hashed with bcrypt.
-- Role-based dependencies on protected routes.
-- Employees scoped to own data; managers to direct reports; admin global where intended.
-- Pydantic validation on inputs; indexed FK-heavy queries for goals/check-ins.
+- JWT access + refresh tokens; bcrypt password hashes.
+- Role-based FastAPI dependencies protect routes.
+- Employees scoped to own data; managers to direct reports; admin routes explicit.
+- Pydantic validates payloads; heavy FK usage for goals/check-ins.
 - Secrets only via environment variables.
 
 ---
@@ -282,8 +460,8 @@ Notable public endpoint: **`GET /api/v1/system/info`** — returns `ai_mode`, `b
 
 - **Mock modes** avoid billable APIs during development (AI, chain, mail, Teams).
 - **Redis TTL** on AI responses reduces duplicate Claude calls.
-- **SQLite** keeps laptop demos lightweight; **Postgres** in Compose matches production.
-- For cloud hosting: split frontend (static host) + API (container platform) + managed Postgres + Redis; set `CORS_ORIGINS` and `APP_BASE_URL` to public URLs.
+- **SQLite** keeps laptop demos lightweight; **Postgres** in Compose mirrors production.
+- Cloud layout: static frontend + containerized API + managed Postgres + Redis; set `CORS_ORIGINS` and `APP_BASE_URL` to public URLs.
 
 ---
 
@@ -294,4 +472,4 @@ This project is submitted as part of **AtomQuest Hackathon 1.0**.
 
 ---
 
-**Repository:** [@Prachi01Yadav](https://github.com/Prachi01Yadav) · **Product name:** AtomBerg / AtomQuest Goal Portal
+**Product:** AtomBerg / AtomQuest Goal Portal · **Docs:** [`docs/PROJECT_EXPLAINED.md`](docs/PROJECT_EXPLAINED.md), [`docs/architecture.svg`](docs/architecture.svg)

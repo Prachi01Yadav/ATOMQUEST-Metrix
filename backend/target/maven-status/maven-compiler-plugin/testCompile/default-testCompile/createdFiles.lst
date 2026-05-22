@@ -1,0 +1,6 @@
+com\atomquest\portal\controller\v1\AuthControllerTest.class
+com\atomquest\portal\service\GoalServiceTest.class
+com\atomquest\portal\config\AtomQuestPropertiesTest.class
+com\atomquest\portal\AtomQuestApplicationTests.class
+com\atomquest\portal\config\RenderDatabaseEnvironmentPostProcessorTest.class
+com\atomquest\portal\service\ProductPillarsTest.class

@@ -1,0 +1,122 @@
+# =============================================================================
+# AtomQuest Portal — production profile (Render / cloud deploy)
+# =============================================================================
+# Activate via: SPRING_PROFILES_ACTIVE=prod  (Dockerfile sets this by default)
+#
+# Render env vars this profile expects:
+#   DATABASE_URL   — Render Postgres internal URL (postgres:// or jdbc:postgresql://)
+#   REDIS_URL      — Render Key Value / Redis connection string
+#   JWT_SECRET     — HS256 signing key (min 32 chars; required in production)
+#   PORT           — Render-assigned HTTP port (mapped to server.port below)
+#
+# Optional overrides:
+#   POSTGRES_USER / POSTGRES_PASSWORD — used when not embedded in DATABASE_URL
+#   AI_MODE, BLOCKCHAIN_MODE, CORS_ORIGINS, APP_BASE_URL, etc.
+# =============================================================================
+
+spring:
+  datasource:
+    # Raw value from Render; RenderDatabaseEnvironmentPostProcessor converts
+    # postgres:// / postgresql:// schemes to jdbc:postgresql:// before startup.
+    url: ${DATABASE_URL:}
+    username: ${POSTGRES_USER:}
+    password: ${POSTGRES_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      # Smaller pool for Render free-tier memory (~512 MiB)
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  data:
+    redis:
+      url: ${REDIS_URL:}
+
+  jpa:
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+        generate_statistics: false
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    validate-on-migrate: true
+
+# Render injects PORT; fall back to SERVER_PORT (8000) for local prod-like runs.
+server:
+  port: ${PORT:${SERVER_PORT:8000}}
+  error:
+    include-message: on_param
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.atomquest: INFO
+    org.springframework.web: WARN
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN
+    org.hibernate.type.descriptor.sql: WARN
+
+atomquest:
+  environment: production
+  debug: false
+  cors-origins: ${CORS_ORIGINS:https://atomquest.onrender.com}
+  app-base-url: ${APP_BASE_URL:https://atomquest.onrender.com}
+
+  jwt:
+    # JWT_SECRET takes precedence; SECRET_KEY kept for backward compatibility.
+    secret: ${JWT_SECRET:${SECRET_KEY:}}
+    algorithm: ${JWT_ALGORITHM:HS256}
+    access-token-expiration-minutes: ${ACCESS_TOKEN_EXPIRE_MINUTES:60}
+    refresh-token-expiration-days: ${REFRESH_TOKEN_EXPIRE_DAYS:7}
+
+  integrations:
+    ai:
+      mode: ${AI_MODE:auto}
+      anthropic-api-key: ${ANTHROPIC_API_KEY:}
+      anthropic-model: ${ANTHROPIC_MODEL:claude-sonnet-4-20250514}
+      cache-ttl-seconds: ${AI_CACHE_TTL_SECONDS:3600}
+
+    blockchain:
+      mode: ${BLOCKCHAIN_MODE:mock}
+      polygon-rpc-url: ${POLYGON_RPC_URL:https://rpc-amoy.polygon.technology/}
+      polygon-contract-address: ${POLYGON_CONTRACT_ADDRESS:}
+      polygon-private-key: ${POLYGON_PRIVATE_KEY:}
+      polygon-scan-base-url: ${POLYGON_SCAN_BASE_URL:https://amoy.polygonscan.com/tx/}
+
+    sso:
+      mode: ${SSO_MODE:mock}
+
+    email:
+      mode: ${EMAIL_MODE:auto}
+      from: ${MAIL_FROM:noreply@atomquest.demo}
+      from-name: ${MAIL_FROM_NAME:AtomQuest}
+
+    teams:
+      mode: ${TEAMS_MODE:auto}
+      webhook-url: ${TEAMS_WEBHOOK_URL:}
+
+  jobs:
+    enabled: ${JOBS_ENABLED:true}
+    escalation-cron: ${ESCALATION_CRON:0 0 0 * * ?}
+    reminder-cron: ${REMINDER_CRON:0 0 8 1 1,4,7,10 ?}
+
+  websocket:
+    allowed-origins: ${CORS_ORIGINS:https://atomquest.onrender.com}

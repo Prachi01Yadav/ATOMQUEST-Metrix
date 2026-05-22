@@ -3,6 +3,15 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
+import { getApiOrigin } from "@/lib/env";
+
+/** Swagger /health host hint for judges (Render vs Docker nginx vs Vite dev). */
+function judgeApiDocsOrigin(): string {
+  const origin = getApiOrigin();
+  if (origin) return origin;
+  if (typeof window !== "undefined") return window.location.origin;
+  return "http://127.0.0.1:8000";
+}
 
 const ROLE_ACCOUNTS = [
   {
@@ -53,7 +62,7 @@ export default function Login() {
           sso_mode: string;
           email_mode: string;
           teams_mode: string;
-        }>("/api/v1/system/info")
+        }>("/system/info")
       ).data,
     staleTime: 60_000,
     retry: 1,
@@ -80,7 +89,7 @@ export default function Login() {
   async function handleSSO() {
     setError("");
     try {
-      const { data } = await api.get<{ url: string; mode: string }>("/api/v1/sso/initiate");
+      const { data } = await api.get<{ url: string; mode: string }>("/sso/initiate");
       if (data.mode === "mock") navigate(data.url);
       else window.location.href = data.url;
     } catch {
@@ -251,17 +260,15 @@ export default function Login() {
             </summary>
             <ul className="mt-2 space-y-1.5 list-disc pl-4 leading-relaxed">
               <li>
-                <strong>UI:</strong> this page&apos;s origin ({typeof window !== "undefined" ? window.location.origin : "—"}
-                ) · <strong>API docs:</strong>{" "}
+                <strong>UI:</strong> this page&apos;s origin (
+                {typeof window !== "undefined" ? window.location.origin : "—"}) · <strong>API docs:</strong>{" "}
                 <code className="text-[10px] bg-white px-1 rounded">
-                  {typeof window !== "undefined"
-                    ? `${window.location.protocol}//${window.location.hostname}:8000/docs`
-                    : "http://127.0.0.1:8000/docs"}
+                  {judgeApiDocsOrigin()}/docs
                 </code>
               </li>
               <li>
                 <strong>Health:</strong>{" "}
-                <code className="text-[10px] bg-white px-1 rounded">…:8000/health</code> ·{" "}
+                <code className="text-[10px] bg-white px-1 rounded">{judgeApiDocsOrigin()}/health</code> ·{" "}
                 <strong>Modes JSON:</strong>{" "}
                 <code className="text-[10px] bg-white px-1 rounded">GET /api/v1/system/info</code>
               </li>

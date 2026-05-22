@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { buildWebSocketUrl } from "./env";
 
 export type WsEvent = {
   type: string;
@@ -10,17 +11,9 @@ type Handler = (event: WsEvent) => void;
 const handlers = new Set<Handler>();
 let socket: WebSocket | null = null;
 
-function wsUrl(token: string): string {
-  const base = import.meta.env.VITE_WS_URL;
-  if (base) return `${base}/ws?token=${encodeURIComponent(token)}`;
-  const proto = window.location.protocol === "https:" ? "wss" : "ws";
-  const host = import.meta.env.DEV ? "localhost:8000" : window.location.host;
-  return `${proto}://${host}/ws?token=${encodeURIComponent(token)}`;
-}
-
 export function connectWebSocket(token: string) {
   disconnectWebSocket();
-  socket = new WebSocket(wsUrl(token));
+  socket = new WebSocket(buildWebSocketUrl(token));
   socket.onmessage = (msg) => {
     try {
       const data = JSON.parse(msg.data) as WsEvent;

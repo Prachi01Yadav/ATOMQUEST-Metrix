@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.atomquest.portal.service.ProductPillarsTest
+-------------------------------------------------------------------------------
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.116 s -- in com.atomquest.portal.service.ProductPillarsTest

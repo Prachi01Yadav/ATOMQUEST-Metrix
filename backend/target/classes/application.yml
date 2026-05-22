@@ -1,0 +1,142 @@
+# AtomQuest Portal — default / production-oriented profile
+# Activate dev profile locally: SPRING_PROFILES_ACTIVE=dev
+
+spring:
+  application:
+    name: atomquest
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:prod}
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/atomquest}
+    username: ${POSTGRES_USER:atomquest}
+    password: ${POSTGRES_PASSWORD:atomquest}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 30000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379/0}
+      timeout: 5s
+
+  mail:
+    host: ${MAIL_SERVER:smtp.sendgrid.net}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: ${MAIL_STARTTLS:true}
+          ssl:
+            enable: ${MAIL_SSL_TLS:false}
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8000}
+  error:
+    include-message: always
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,info
+      path-mapping:
+        health: health
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  level:
+    root: INFO
+    com.atomquest: INFO
+    org.springframework.web: INFO
+    org.hibernate.SQL: WARN
+
+# ── AtomQuest application settings (mirrors FastAPI Settings) ────────────────
+atomquest:
+  app-name: ${APP_NAME:AtomQuest Goal Portal}
+  environment: ${ENVIRONMENT:production}
+  debug: ${DEBUG:false}
+  secret-key: ${SECRET_KEY:change-me-to-a-long-random-string}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:80}
+  app-base-url: ${APP_BASE_URL:http://localhost:5174}
+
+  jwt:
+    algorithm: ${JWT_ALGORITHM:HS256}
+    secret: ${JWT_SECRET:${SECRET_KEY:change-me-to-a-long-random-string}}
+    access-token-expiration-minutes: ${ACCESS_TOKEN_EXPIRE_MINUTES:60}
+    refresh-token-expiration-days: ${REFRESH_TOKEN_EXPIRE_DAYS:7}
+
+  # Integration mode toggles exposed via GET /api/v1/system/info
+  # Values: mock | live (ai/email/teams also support "auto" to derive from credentials)
+  integrations:
+    ai:
+      mode: auto
+      anthropic-api-key: ${ANTHROPIC_API_KEY:}
+      anthropic-model: ${ANTHROPIC_MODEL:claude-sonnet-4-20250514}
+      cache-ttl-seconds: ${AI_CACHE_TTL_SECONDS:3600}
+
+    blockchain:
+      mode: ${BLOCKCHAIN_MODE:mock}
+      polygon-rpc-url: ${POLYGON_RPC_URL:https://rpc-amoy.polygon.technology/}
+      polygon-contract-address: ${POLYGON_CONTRACT_ADDRESS:}
+      polygon-private-key: ${POLYGON_PRIVATE_KEY:}
+      polygon-scan-base-url: ${POLYGON_SCAN_BASE_URL:https://amoy.polygonscan.com/tx/}
+
+    sso:
+      mode: ${SSO_MODE:mock}
+      azure-tenant-id: ${AZURE_TENANT_ID:}
+      azure-client-id: ${AZURE_CLIENT_ID:}
+      azure-client-secret: ${AZURE_CLIENT_SECRET:}
+      azure-redirect-uri: ${AZURE_REDIRECT_URI:http://localhost:5173/auth/callback}
+      azure-admin-group-id: ${AZURE_ADMIN_GROUP_ID:}
+      azure-manager-group-id: ${AZURE_MANAGER_GROUP_ID:}
+      azure-employee-group-id: ${AZURE_EMPLOYEE_GROUP_ID:}
+
+    email:
+      mode: auto
+      from: ${MAIL_FROM:noreply@atomquest.demo}
+      from-name: ${MAIL_FROM_NAME:AtomQuest}
+
+    teams:
+      mode: auto
+      webhook-url: ${TEAMS_WEBHOOK_URL:}
+
+  # Celery replacement — @Scheduled jobs
+  jobs:
+    escalation-cron: ${ESCALATION_CRON:0 0 0 * * ?}
+    reminder-cron: ${REMINDER_CRON:0 0 8 1 1,4,7,10 ?}
+    enabled: ${JOBS_ENABLED:true}
+
+  websocket:
+    endpoint: /ws
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:80}

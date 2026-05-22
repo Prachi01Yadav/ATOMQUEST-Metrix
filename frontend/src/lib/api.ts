@@ -1,6 +1,7 @@
 import axios from "axios";
+import { getApiBaseUrl } from "./env";
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "";
+const API_BASE = getApiBaseUrl();
 
 export const api = axios.create({
   baseURL: API_BASE,
@@ -8,6 +9,11 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  // Support legacy `/api/v1/...` paths while baseURL already includes `/api/v1`.
+  if (config.url?.startsWith("/api/v1")) {
+    config.url = config.url.replace(/^\/api\/v1(?=\/|$)/, "") || "/";
+  }
+
   const token = localStorage.getItem("access_token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -24,7 +30,7 @@ api.interceptors.response.use(
       const refresh = localStorage.getItem("refresh_token");
       if (refresh) {
         try {
-          const { data } = await axios.post(`${API_BASE}/api/v1/auth/refresh`, {
+          const { data } = await axios.post(`${API_BASE}/auth/refresh`, {
             refresh_token: refresh,
           });
           localStorage.setItem("access_token", data.access_token);
